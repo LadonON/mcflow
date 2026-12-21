@@ -61,8 +61,9 @@ final class Recording {
             return result;
         }
         boolean done = session.done;
-        result.addProperty("state", done ? (session.error == null ? "saved" : "failed")
-                : (session.stop ? "finishing" : "recording"));
+        String state = session.stop ? "finishing" : "recording";
+        if (done) state = session.error == null ? "saved" : "failed";
+        result.addProperty("state", state);
         result.addProperty("path", session.path.toString());
         result.addProperty("fps", session.fps);
         result.addProperty("frames", session.frames);
@@ -131,6 +132,7 @@ final class Recording {
             CompletableFuture.delayedExecutor(maxSeconds + 15L, TimeUnit.SECONDS).execute(() -> {
                 if (encoder.isAlive()) encoder.destroyForcibly();
             });
+            boolean saved = false;
             try {
                 try (OutputStream input = new BufferedOutputStream(process.getOutputStream())) {
                     writeFrames(input);
@@ -142,14 +144,19 @@ final class Recording {
                     throw new IOException("FFmpeg couldn't encode the video; see Minecraft's log");
                 }
                 Files.move(temporaryVideo, path);
+                saved = true;
             } catch (IOException | RuntimeException e) {
                 Throwable cause = e instanceof CompletionException ? e.getCause() : e;
-                error = cause instanceof TimeoutException ? "no rendered frame arrived; keep Minecraft unminimized"
-                        : cause.getMessage() == null ? cause.toString() : cause.getMessage();
+                if (cause instanceof TimeoutException) {
+                    error = "no rendered frame arrived; keep Minecraft unminimized";
+                } else {
+                    error = cause.getMessage() == null ? cause.toString() : cause.getMessage();
+                }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 error = "recording interrupted";
             } finally {
+                if (!saved && error == null) error = "recording ended without saving a video; see Minecraft's log";
                 if (process.isAlive()) process.destroyForcibly();
                 cleanUp();
                 done = true;
@@ -180,6 +187,7 @@ final class Recording {
                     image.writeToFile(temporaryFrame);
                     png = Files.readAllBytes(temporaryFrame);
                 }
+                if (previous == null) started = System.nanoTime();
                 // Repeat the last frame over missed slots so a slow capture doesn't speed up the clip.
                 int slot = (int) Math.min(limit - 1L, (System.nanoTime() - started) / frameNanos);
                 while (frames < slot) {
