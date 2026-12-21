@@ -1,5 +1,6 @@
 package dev.mcflow.client;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
@@ -34,6 +35,7 @@ final class Commands {
 
     private final Minecraft mc;
     private final String minecraftVersion;
+    private final Recording recording = new Recording(this::recordingFrame);
 
     Commands(Minecraft mc, String minecraftVersion) {
         this.mc = mc;
@@ -55,6 +57,7 @@ final class Commands {
                             CompletableFuture.delayedExecutor(250, TimeUnit.MILLISECONDS, mc)))
                     .thenCompose(f -> f);
             case "window_size" -> onClientThread(() -> windowSize(args));
+            case "record" -> record(args);
             case "quit" -> onClientThread(() -> {
                 mc.stop();
                 return JsonNull.INSTANCE;
@@ -77,6 +80,14 @@ final class Commands {
     }
 
     private void requireLocalServer() {
+        checkLocalServer();
+        // The user is usually in another window while mcflow drives the game, so a pause menu may be open.
+        if (Compat.currentScreen(mc) instanceof PauseScreen) {
+            Compat.setScreen(mc, null);
+        }
+    }
+
+    private void checkLocalServer() {
         String host = connectedHost();
         if (mc.player == null || host == null) {
             throw new CommandException("not connected to a server; use connect first");
@@ -85,10 +96,35 @@ final class Commands {
             throw new CommandException("connected to " + host + ", which isn't on this computer; mcflow only controls "
                     + "the client on local test servers");
         }
-        // The user is usually in another window while mcflow drives the game, so a pause menu may be open.
-        if (Compat.currentScreen(mc) instanceof PauseScreen) {
-            Compat.setScreen(mc, null);
-        }
+    }
+
+    private CompletableFuture<JsonElement> record(JsonObject args) {
+        return switch (args.get("action").getAsString()) {
+            case "start" -> mc.submit(this::requireLocalServer).thenApplyAsync(unused ->
+                    recording.start(Path.of(args.get("path").getAsString()),
+                            args.get("fps").getAsInt(), args.get("maxSeconds").getAsInt()));
+            case "stop" -> CompletableFuture.completedFuture(recording.stop());
+            case "status" -> CompletableFuture.completedFuture(recording.status());
+            default -> CompletableFuture.failedFuture(new CommandException("unknown recording action"));
+        };
+    }
+
+    private CompletableFuture<NativeImage> recordingFrame() {
+        CompletableFuture<NativeImage> frame = new CompletableFuture<>();
+        mc.submit(() -> {
+            if (frame.isDone()) return;
+            checkLocalServer();
+            Compat.takeScreenshot(mc, image -> {
+                if (!frame.complete(image)) image.close();
+            });
+        }).whenComplete((unused, error) -> {
+            if (error != null) frame.completeExceptionally(error);
+        });
+        return frame;
+    }
+
+    void close() {
+        recording.close();
     }
 
     private JsonElement status() {
@@ -220,7 +256,7 @@ final class Commands {
             o.addProperty("width", w.getWidth());
             o.addProperty("height", w.getHeight());
             o.addProperty("active", w.isActive());
-            o.addProperty("visible", w.visible);
+            o.addProperty("visible", Compat.widgetVisible(w));
             widgets.add(o);
         }
         out.add("widgets", widgets);

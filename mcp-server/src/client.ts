@@ -173,8 +173,17 @@ export async function waitFor(
   return status;
 }
 
-/** server/screenshots/<task>/<label>.png, with names reduced to safe characters. */
+function cleanCaptureName(name: string): string {
+  const cleaned = name.trim().replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "");
+  return cleaned && !/^\.+$/.test(cleaned) ? cleaned : "untitled";
+}
+
+/** server/screenshots/<task>/<label>.png */
 export function screenshotPath(ws: Workspace, task: string, label: string): string {
-  const clean = (s: string) => s.trim().replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "") || "untitled";
-  return join(ws.serverDir, "screenshots", clean(task), `${clean(label)}.png`);
+  return join(ws.serverDir, "screenshots", cleanCaptureName(task), `${cleanCaptureName(label)}.png`);
+}
+
+/** server/videos/<task>/<label>.mp4 */
+export function recordingPath(ws: Workspace, task: string, label: string): string {
+  return join(ws.serverDir, "videos", cleanCaptureName(task), `${cleanCaptureName(label)}.mp4`);
 }

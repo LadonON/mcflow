@@ -1,15 +1,15 @@
 # mcflow client mod
 
-A small Fabric mod that lets mcflow drive a real, signed-in Minecraft client on a **local** test server: join, run player commands, open the inventory, read what's on screen and take screenshots. Only a real client renders resource-pack models, fonts, GUIs and shaders, which is why this exists.
+A small Fabric mod that lets mcflow drive a real, signed-in Minecraft client on a **local** test server. It can join, run player commands, open the inventory, read what's on screen, take screenshots and record video. The real client renders resource-pack models, fonts, GUIs and shaders.
 
 **Every mcflow user must install it.** `mcflow client install` does that for you, and `mcflow doctor` fails until it's installed.
 
 ## Safety
 
 - It listens on `127.0.0.1` only, on a random port, and every request needs a random token. The port and token are written to `<game dir>/mcflow/bridge.json` (owner-only on macOS and Linux) and deleted when the game exits.
-- It only joins servers on this computer. Every in-game command, and screenshots, refuse to run unless the client is connected to such a server.
+- It only joins servers on this computer. In-game commands, screenshots and recordings require a local connection.
 - The automatic resource-pack acceptance only applies to the local servers it joins.
-- No Fabric API and no mixins: just a client entrypoint. Commands run on Minecraft's own client thread.
+- The mod uses a client entrypoint without Fabric API or mixins. Frame capture runs on Minecraft's client thread. Video encoding runs on a worker.
 
 ## Commands (line-delimited JSON over the bridge)
 
@@ -22,6 +22,7 @@ A small Fabric mod that lets mcflow drive a real, signed-in Minecraft client on 
 | `screen` | (n/a) | screen type and title, widgets with positions, container slots with item ids and counts |
 | `close_screen` | (n/a) | (n/a) |
 | `screenshot` | `path` (absolute, `.png`) | saves the last frame, and returns the path and size |
+| `record` | `action` (`start`, `stop`, or `status`); start also requires an absolute MP4 `path`, `fps`, and `maxSeconds` | recording state, path, frame rate, and frame counts |
 | `quit` | (n/a) | closes the game |
 
 mcflow-server's `client_*` tools wrap these.
@@ -44,6 +45,7 @@ All version differences live in `Compat.java`, behind Stonecutter comments (`//?
 | Commands: `player.chat("/…")` → `player.command` → `player.commandSigned(cmd, null)` → `connection.sendCommand` | 1.19, 1.19.1, 1.19.3 |
 | Fullscreen option (field → `OptionInstance`) | 1.19 |
 | Widget position, item registry | 1.19.3 |
+| Widget visibility field becomes an accessor | 26.4 |
 | Accessibility onboarding screen | 1.19.4 |
 | `ServerData` constructor (boolean "lan" → `Type`) | 1.20.2 |
 | `ConnectScreen.startConnecting` (+quickPlay, then +TransferState) | 1.20, 1.20.5 |
@@ -52,7 +54,7 @@ All version differences live in `Compat.java`, behind Stonecutter comments (`//?
 
 Each boundary was read from the real classes with `javap`. CI builds every version, so a wrong boundary fails the build.
 
-It's built for every Paper version mcflow supports, from 1.17 to 26.3: one jar per version, generated from `src/mcflow/data/paper_versions.json`. Adding a version means adding it to `settings.gradle` and creating `versions/<v>/gradle.properties`.
+CI builds one jar for each stable Java Edition release from 1.17 through 26.4. Both CI and the runtime release workflow discover versions from `versions/<v>/gradle.properties`. The Python installer uses the checksums pinned from the published runtime release.
 
 ## Platform notes
 

@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { join, relative } from "node:path";
 import { z } from "zod";
 import { BotManager, inSpawnProtection, toMineflayerAngles } from "./bots.js";
-import { attach, loadClientState, screenshotPath, waitFor, type BridgeClient, type ClientStatus } from "./client.js";
+import { attach, loadClientState, recordingPath, screenshotPath, waitFor, type BridgeClient, type ClientStatus } from "./client.js";
 import { buildPlugin } from "./deploy.js";
 import { readLog } from "./logs.js";
 import { buildPack, expectedPackFormat, validate } from "./pack.js";
@@ -340,6 +340,31 @@ mcp.registerTool(
         };
       }),
     ),
+);
+
+mcp.registerTool(
+  "client_record",
+  {
+    title: "Record video in the Minecraft client",
+    description:
+      "Start a silent MP4 recording of the Minecraft framebuffer, check its status, or stop it. " +
+      "Start returns immediately so other client tools can run during capture. Stop requests finalization. " +
+      "Poll status for saved or failed. Requires FFmpeg on the Minecraft client's PATH. " +
+      "Videos stay local under server/videos/<task>/<label>.mp4.",
+    inputSchema: {
+      action: z.enum(["start", "stop", "status"]),
+      task: z.string().trim().min(1).optional().describe("Task folder, required to start"),
+      label: z.string().trim().min(1).optional().describe("Video name, required to start"),
+      fps: z.number().int().min(1).max(30).default(20).describe("Target frames per second"),
+      maxSeconds: z.number().int().min(1).max(120).default(60).describe("Automatically stop after this long"),
+    },
+  },
+  ({ action, task, label, fps, maxSeconds }) =>
+    guard(async () => {
+      if (action === "start" && (!task || !label)) throw new McflowError("Start requires a task and label.");
+      const path = task && label ? recordingPath(context().ws, task, label) : undefined;
+      return withClient(async (bridge) => ok(await bridge.call("record", { action, path, fps, maxSeconds })));
+    }),
 );
 
 mcp.registerTool(

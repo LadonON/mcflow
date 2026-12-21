@@ -142,6 +142,7 @@ final class Bridge {
     }
 
     void close() {
+        commands.close();
         try {
             socket.close();
             Files.deleteIfExists(file);

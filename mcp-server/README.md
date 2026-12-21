@@ -17,6 +17,16 @@ It has server-control tools, real-client tools (`client_*`, which drive mcflow's
 | `plugin_deploy` | Runs `gradlew build` in `plugins/<project>`, copies the plugin jar into `server/plugins/`, and restarts the server if it's running. |
 | `resourcepack_build_and_serve` | Validates `resourcepacks/<pack>` (pack.mcmeta, JSON syntax, and `pack_format` against the server's vanilla jar), zips it the same way every time, computes the SHA-1, serves it on `127.0.0.1:<pack_port>`, updates `server.properties`, and restarts the server if needed. |
 
+### Client video
+
+`client_record` captures the Minecraft framebuffer as a silent MP4. Before launching Minecraft, put FFmpeg with the `libx264` encoder on PATH. Join the local test server and keep the game window unminimized and at a fixed size while recording.
+
+1. Call `client_record` with `{"action":"start","task":"boss-review","label":"phase-two"}`. The default is 20 FPS with a 60-second limit. Use `fps` and `maxSeconds` to set up to 30 FPS and 120 seconds.
+2. Run the commands or interactions you want to capture.
+3. Call `client_record` with `{"action":"stop"}`, then poll with `{"action":"status"}` until it reports `saved` or `failed`.
+
+The file stays at `server/videos/<task>/<label>.mp4`. Use a new label for each take. The result reports encoded frames and frames captured from the game so you can spot repeated frames.
+
 ### Bot tools
 
 Bots are [mineflayer](https://github.com/PrismarineJS/mineflayer) clients that join the test server in offline mode. They need no Minecraft account and no screen.
