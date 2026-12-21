@@ -139,6 +139,14 @@ final class Compat {
         *///?}
     }
 
+    static boolean widgetVisible(AbstractWidget w) {
+        //? if >=26.4 {
+        /*return w.isVisible();
+        *///?} else {
+        return w.visible;
+        //?}
+    }
+
     static String itemId(ItemStack stack) {
         //? if >=1.19.3 {
         return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();

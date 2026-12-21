@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
   # The release workflows call this before building anything, so a tag can't ship untested code.
   workflow_call:
 
@@ -101,11 +102,23 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
-      - run: ./gradlew collectJars --continue --console=plain -Pmcflow.versions=${{ matrix.versions }}
+      - name: Build and check every requested version
+        env:
+          VERSIONS: ${{ matrix.versions }}
+        run: |
+          ./gradlew collectJars --continue --console=plain "-Pmcflow.versions=$VERSIONS"
+          IFS=, read -ra versions <<< "$VERSIONS"
+          for version in "${versions[@]}"; do
+            compgen -G "build/libs/mcflow-client-*+${version}.jar" >/dev/null || {
+              echo "No client jar was produced for Minecraft $version" >&2
+              exit 1
+            }
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mcflow-client-jars-${{ strategy.job-index }}
           path: client-mod/build/libs/*.jar
+          if-no-files-found: error
 
   integration:
     # Task 7.1: the installed package end to end on each OS. pipx install, tools install, init,

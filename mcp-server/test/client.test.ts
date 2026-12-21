@@ -3,7 +3,7 @@ import { createServer, Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { attach, BridgeClient, loadClientState, screenshotPath, waitFor } from "../src/client.js";
+import { attach, BridgeClient, loadClientState, recordingPath, screenshotPath, waitFor } from "../src/client.js";
 import type { Workspace } from "../src/workspace.js";
 
 /** Speaks the mod's protocol (Bridge.java): one JSON object per line, token checked on every request. */
@@ -103,5 +103,14 @@ describe("screenshotPath", () => {
     const ws = workspaceWithClient(tmpdir());
     const p = screenshotPath(ws, "../../etc", "Shop GUI: open!");
     expect(p).toBe(join(ws.serverDir, "screenshots", "..-..-etc", "Shop-GUI-open.png"));
+  });
+});
+
+describe("recordingPath", () => {
+  it("keeps recordings inside server/videos even with a parent-directory task", () => {
+    const ws = workspaceWithClient(tmpdir());
+    expect(recordingPath(ws, "..", "Boss: Phase 2")).toBe(
+      join(ws.serverDir, "videos", "untitled", "Boss-Phase-2.mp4"),
+    );
   });
 });
