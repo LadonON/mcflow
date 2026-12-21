@@ -148,10 +148,14 @@ jobs:
           node-version: "22"
       - name: Build the wheel and install it with pipx
         run: |
+          pipx_dir=$(mktemp -d "$RUNNER_TEMP/pipx.XXXXXX")
+          export PIPX_HOME="$pipx_dir/home"
+          export PIPX_BIN_DIR="$pipx_dir/bin"
+          export PIPX_MAN_DIR="$pipx_dir/man"
           python -m pip install build pipx
           python -m build --wheel
           python -m pipx install dist/*.whl
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "$PIPX_BIN_DIR" >> "$GITHUB_PATH"
       - name: mcflow tools install
         run: |
           mcflow --version
